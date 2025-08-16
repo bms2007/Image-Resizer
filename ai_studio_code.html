@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3367D6"/>
+    <title>Image Resize PWA</title>
+    <!-- Inlined Manifest for PWA capabilities -->
+    <link rel="manifest" href="data:application/manifest+json,{
+        &quot;name&quot;: &quot;Image Resize PWA&quot;,
+        &quot;short_name&quot;: &quot;ImageResize&quot;,
+        &quot;start_url&quot;: &quot;.&quot;,
+        &quot;display&quot;: &quot;standalone&quot;,
+        &quot;background_color&quot;: &quot;#ffffff&quot;,
+        &quot;theme_color&quot;: &quot;#3367D6&quot;,
+        &quot;description&quot;: &quot;A simple, fast, and private image resizer that works offline.&quot;,
+        &quot;icons&quot;: [
+            {
+                &quot;src&quot;: &quot;https://www.gstatic.com/images/branding/product/1x/google_g_logo_color_128dp.png&quot;,
+                &quot;sizes&quot;: &quot;128x128&quot;,
+                &quot;type&quot;: &quot;image/png&quot;
+            },
+            {
+                &quot;src&quot;: &quot;https://www.gstatic.com/images/branding/product/1x/google_g_logo_color_192dp.png&quot;,
+                &quot;sizes&quot;: &quot;192x192&quot;,
+                &quot;type&quot;: &quot;image/png&quot;
+            },
+            {
+                &quot;src&quot;: &quot;https://www.gstatic.com/images/branding/product/1x/google_g_logo_color_512dp.png&quot;,
+                &quot;sizes&quot;: &quot;512x512&quot;,
+                &quot;type&quot;: &quot;image/png&quot;
+            }
+        ]
+    }">
+
+    <!-- Embedded CSS for Styling -->
+    <style>
+        :root {
+            --primary-color: #3367D6;
+            --light-gray: #f0f2f5;
+            --medium-gray: #ccc;
+            --dark-gray: #333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            background-color: var(--light-gray);
+            margin: 0;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            padding: 25px;
+            background: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--dark-gray);
+            margin-top: 0;
+        }
+
+        .upload-options {
+            margin-bottom: 25px;
+        }
+
+        #drag-drop-area {
+            border: 2px dashed var(--medium-gray);
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+        #drag-drop-area.highlight {
+            background-color: #e8f0fe;
+            border-color: var(--primary-color);
+        }
+        #drag-drop-area p {
+            margin: 0;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        #file-upload-label {
+            display: block;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: center;
+            margin-top: 15px;
+            width: fit-content;
+            margin: 15px auto 0;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .resize-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-group label {
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .input-group input[type="number"], .input-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--medium-gray);
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: 20px;
+        }
+
+        .quality-slider {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .quality-slider input[type="range"] {
+            flex-grow: 1;
+        }
+
+        #image-preview-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            min-height: 100px;
+            background-color: #fafafa;
+        }
+
+        .preview-item {
+            position: relative;
+        }
+        .preview-item img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+            background-color: var(--primary-color);
+            color: white;
+            transition: background-color 0.2s;
+        }
+        button:disabled {
+            background-color: var(--medium-gray);
+            cursor: not-allowed;
+        }
+        button:hover:not(:disabled) {
+            background-color: #2952A3;
+        }
+
+        #download-btn {
+            background-color: #34A853;
+        }
+        #download-btn:hover:not(:disabled) {
+            background-color: #2b8a43;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Image Resizer</h1>
+
+        <div class="upload-options">
+            <div id="drag-drop-area">
+                <p>Drag & Drop Images Here</p>
+                <label for="file-upload" id="file-upload-label">Or Select Files</label>
+                <input type="file" id="file-upload" multiple accept="image/jpeg,image/png,image/webp,image/gif">
+            </div>
+        </div>
+
+        <div class="resize-controls">
+            <div class="input-group full-width">
+                <label for="preset-select">Social Media Presets</label>
+                <select id="preset-select">
+                    <option value="">-- Custom Dimensions --</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label for="width-input">Width (px)</label>
+                <input type="number" id="width-input" placeholder="Auto">
+            </div>
+            <div class="input-group">
+                <label for="height-input">Height (px)</label>
+                <input type="number" id="height-input" placeholder="Auto">
+            </div>
+            <div class="toggle-group">
+                <input type="checkbox" id="aspect-ratio" checked>
+                <label for="aspect-ratio" style="margin-left: 5px;">Lock Aspect Ratio</label>
+            </div>
+            <div class="input-group">
+                <label for="output-format">Output Format</label>
+                <select id="output-format">
+                    <option value="image/jpeg">JPEG</option>
+                    <option value="image/png">PNG</option>
+                    <option value="image/webp">WebP</option>
+                </select>
+            </div>
+             <div class="quality-slider">
+                <label for="quality">Quality:</label>
+                <input type="range" id="quality" min="1" max="100" value="80">
+                <span id="quality-value">80%</span>
+            </div>
+        </div>
+
+        <div id="image-preview-container"></div>
+
+        <div class="action-buttons">
+            <button id="resize-btn" disabled>Resize Images</button>
+            <button id="download-btn" disabled>Download as ZIP</button>
+        </div>
+    </div>
+
+    <!-- External Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pica/9.0.1/pica.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.0/FileSaver.min.js"></script>
+
+    <!-- Embedded Application and Service Worker Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Element References
+            const fileUpload = document.getElementById('file-upload');
+            const dragDropArea = document.getElementById('drag-drop-area');
+            const resizeBtn = document.getElementById('resize-btn');
+            const downloadBtn = document.getElementById('download-btn');
+            const previewContainer = document.getElementById('image-preview-container');
+            const widthInput = document.getElementById('width-input');
+            const heightInput = document.getElementById('height-input');
+            const aspectRatioCheckbox = document.getElementById('aspect-ratio');
+            const qualitySlider = document.getElementById('quality');
+            const qualityValue = document.getElementById('quality-value');
+            const outputFormatSelect = document.getElementById('output-format');
+            const presetSelect = document.getElementById('preset-select');
+
+            let filesToProcess = [];
+            let resizedBlobs = [];
+            const picaInstance = pica();
+            
+            // --- Social Media Presets Data ---
+            const socialPresets = {
+                "Facebook": {
+                    "Profile Photo (1:1)": { width: 180, height: 180 },
+                    "Cover Photo (Desktop)": { width: 820, height: 312 },
+                    "Post (1.91:1)": { width: 1200, height: 630 },
+                    "Post (1:1)": { width: 1080, height: 1080 },
+                    "Story (9:16)": { width: 1080, height: 1920 }
+                },
+                "Instagram": {
+                    "Profile Photo (1:1)": { width: 320, height: 320 },
+                    "Post (1:1)": { width: 1080, height: 1080 },
+                    "Post Portrait (4:5)": { width: 1080, height: 1350 },
+                    "Post Landscape (1.91:1)": { width: 1080, height: 566 },
+                    "Story & Reels (9:16)": { width: 1080, height: 1920 }
+                },
+                "X (Twitter)": {
+                    "Profile Photo (1:1)": { width: 400, height: 400 },
+                    "Header Photo (3:1)": { width: 1500, height: 500 },
+                    "In-Stream Photo (16:9)": { width: 1600, height: 900 }
+                },
+                "YouTube": {
+                    "Profile Photo (1:1)": { width: 800, height: 800 },
+                    "Channel Art (Banner)": { width: 2560, height: 1440 },
+                    "Video Thumbnail (16:9)": { width: 1280, height: 720 }
+                },
+                "LinkedIn": {
+                    "Profile Photo (1:1)": { width: 400, height: 400 },
+                    "Background Image": { width: 1584, height: 396 },
+                    "Post Image (1.91:1)": { width: 1200, height: 627 }
+                },
+                "Pinterest": {
+                    "Profile Photo (1:1)": { width: 165, height: 165 },
+                    "Standard Pin (2:3)": { width: 1000, height: 1500 },
+                    "Board Cover": { width: 222, height: 150 }
+                },
+                "TikTok": {
+                    "Profile Photo (1:1)": { width: 200, height: 200 }
+                }
+            };
+            
+            function populatePresets() {
+                for (const platform in socialPresets) {
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = platform;
+                    for (const presetName in socialPresets[platform]) {
+                        const option = document.createElement('option');
+                        option.value = `${platform}|${presetName}`;
+                        option.textContent = presetName;
+                        optgroup.appendChild(option);
+                    }
+                    presetSelect.appendChild(optgroup);
+                }
+            }
+
+            // --- UI Event Listeners ---
+            presetSelect.addEventListener('change', (e) => {
+                if (!e.target.value) {
+                    widthInput.value = '';
+                    heightInput.value = '';
+                    return;
+                }
+                const [platform, presetName] = e.target.value.split('|');
+                const { width, height } = socialPresets[platform][presetName];
+                widthInput.value = width;
+                heightInput.value = height;
+            });
+            
+            [widthInput, heightInput].forEach(input => {
+                input.addEventListener('input', () => {
+                    presetSelect.value = ''; // Reset to custom if user types
+                });
+            });
+
+            qualitySlider.addEventListener('input', (e) => {
+                qualityValue.textContent = `${e.target.value}%`;
+            });
+            
+            outputFormatSelect.addEventListener('change', () => {
+                const qualityControlVisible = outputFormatSelect.value !== 'image/png';
+                qualitySlider.parentElement.style.display = qualityControlVisible ? 'flex' : 'none';
+            });
+
+            // --- Drag and Drop Handling ---
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => dragDropArea.addEventListener(eventName, preventDefaults, false));
+            function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+            ['dragenter', 'dragover'].forEach(eventName => dragDropArea.addEventListener(eventName, () => dragDropArea.classList.add('highlight'), false));
+            ['dragleave', 'drop'].forEach(eventName => dragDropArea.addEventListener(eventName, () => dragDropArea.classList.remove('highlight'), false));
+            dragDropArea.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files), false);
+            fileUpload.addEventListener('change', (e) => handleFiles(e.target.files));
+
+            function handleFiles(files) {
+                filesToProcess = [...files].filter(file => file.type.startsWith('image/'));
+                previewContainer.innerHTML = '';
+                resizedBlobs = [];
+                filesToProcess.forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const div = document.createElement('div');
+                        div.className = 'preview-item';
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        div.appendChild(img);
+                        previewContainer.appendChild(div);
+                    };
+                    reader.readAsDataURL(file);
+                });
+                
+                resizeBtn.disabled = filesToProcess.length === 0;
+                downloadBtn.disabled = true;
+            }
+
+            // --- Resizing Logic ---
+            resizeBtn.addEventListener('click', async () => {
+                const width = parseInt(widthInput.value);
+                const height = parseInt(heightInput.value);
+                if (filesToProcess.length > 0 && !width && !height) {
+                    alert("Please enter a width, height, or select a preset.");
+                    return;
+                }
+                
+                const maintainAspectRatio = aspectRatioCheckbox.checked;
+                const format = outputFormatSelect.value;
+                const quality = parseInt(qualitySlider.value) / 100;
+                
+                resizedBlobs = []; // Clear previous results
+
+                for (const file of filesToProcess) {
+                    const img = new Image();
+                    img.src = URL.createObjectURL(file);
+                    await new Promise(resolve => img.onload = resolve);
+
+                    const canvas = document.createElement('canvas');
+                    let targetWidth = width || img.width;
+                    let targetHeight = height || img.height;
+
+                    if (maintainAspectRatio && (width || height)) {
+                        const ratio = Math.min((width || Infinity) / img.width, (height || Infinity) / img.height);
+                        targetWidth = img.width * ratio;
+                        targetHeight = img.height * ratio;
+                    }
+                    
+                    canvas.width = targetWidth;
+                    canvas.height = targetHeight;
+
+                    await picaInstance.resize(img, canvas);
+                    const blob = await picaInstance.toBlob(canvas, format, quality);
+                    
+                    const originalName = file.name.substring(0, file.name.lastIndexOf('.'));
+                    const newExtension = format.split('/')[1];
+                    
+                    resizedBlobs.push({
+                        blob: blob,
+                        name: `${originalName}-resized.${newExtension}`
+                    });
+                    URL.revokeObjectURL(img.src);
+                }
+                
+                alert(`${resizedBlobs.length} image(s) resized successfully!`);
+                downloadBtn.disabled = resizedBlobs.length === 0;
+                
+                if (resizedBlobs.length === 1) {
+                    saveAs(resizedBlobs[0].blob, resizedBlobs[0].name);
+                }
+            });
+
+            // --- Download Logic ---
+            downloadBtn.addEventListener('click', () => {
+                if (resizedBlobs.length <= 1) return; // Single image downloads automatically
+
+                const zip = new JSZip();
+                resizedBlobs.forEach(file => {
+                    zip.file(file.name, file.blob);
+                });
+                zip.generateAsync({ type: 'blob' }).then(content => {
+                    saveAs(content, 'resized-images.zip');
+                });
+            });
+
+
+            // --- PWA Service Worker Registration ---
+            const serviceWorkerCode = `
+                const CACHE_NAME = 'image-resize-v2';
+                const urlsToCache = [
+                    '/',
+                    './index.html',
+                    'https://cdnjs.cloudflare.com/ajax/libs/pica/9.0.1/pica.min.js',
+                    'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+                    'https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.0/FileSaver.min.js'
+                ];
+
+                self.addEventListener('install', event => {
+                    event.waitUntil(
+                        caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+                    );
+                });
+
+                self.addEventListener('fetch', event => {
+                    event.respondWith(
+                        caches.match(event.request).then(response => {
+                            return response || fetch(event.request);
+                        })
+                    );
+                });
+            `;
+            
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    const blob = new Blob([serviceWorkerCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl)
+                        .then(reg => console.log('ServiceWorker registration successful.', reg))
+                        .catch(err => console.log('ServiceWorker registration failed: ', err));
+                });
+            }
+            
+            // --- Initial Setup ---
+            populatePresets();
+            outputFormatSelect.dispatchEvent(new Event('change'));
+        });
+    </script>
+</body>
+</html>
